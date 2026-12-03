@@ -1,0 +1,44 @@
+name: GirGit CI
+on:
+  push:
+    branches: [main, 'demo/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: pip install -r requirements.txt
+      - name: GirGit ML risk assessment
+        id: risk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci.py
+      - name: Mandatory tests (quality gate)
+        run: python -m pytest -q test_demo.py test_model.py
+      - name: Additional regression tests
+        if: steps.risk.outputs.extra == 'true'
+        run: python -m pytest -q test_regression.py
+      - name: Build isolated release container
+        run: docker build -t girgit-demo:${{ github.sha }} .
+      - name: Verify deployed container
+        run: |
+          docker run -d --name girgit-ci -p 127.0.0.1:8080:8080 girgit-demo:${{ github.sha }}
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS 'http://127.0.0.1:8080/cart?price=10&quantity=3' | grep '"total": 30'
+      - name: Preserve risk evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: girgit-risk
+          path: ci-risk.json

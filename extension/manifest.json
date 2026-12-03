@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "GirGit — CI Risk Assistant",
+  "version": "1.0.0",
+  "description": "GitHub CI risk and testing advice. No source code or authentication tokens sent.",
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://girgit.22ai.in/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "GirGit"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://github.com/*/*/pull/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

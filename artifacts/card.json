@@ -1,0 +1,61 @@
+{
+  "version": "a49ca34c649c",
+  "data_sha256": "645f658dfe2e6f1716cb716b124463a7cdec33001c90d70bc12d7fa4ac6d3e64",
+  "rows": 1796,
+  "raw_runs": 2097,
+  "train": 1077,
+  "validation": 359,
+  "test": 360,
+  "failed": 290,
+  "threshold": 0.45,
+  "metrics": {
+    "accuracy": 0.8222222222222222,
+    "roc_auc": 0.7736119402985074,
+    "pr_auc": 0.28087123299879746,
+    "f1": 0.3191489361702128,
+    "recall": 0.6,
+    "precision": 0.21739130434782608
+  },
+  "logistic_baseline": {
+    "accuracy": 0.9083333333333333,
+    "roc_auc": 0.7327164179104478,
+    "pr_auc": 0.24429810936276014,
+    "f1": 0.42105263157894735,
+    "recall": 0.48,
+    "precision": 0.375
+  },
+  "test_failure_rate": 0.06944444444444445,
+  "features": [
+    "prior_runs",
+    "failure_rate",
+    "last_failed",
+    "failure_streak",
+    "is_pr",
+    "is_push",
+    "is_manual",
+    "main_branch"
+  ],
+  "feature_importance": {
+    "prior_runs": 0.023261099920762793,
+    "failure_rate": 0.26476539083615785,
+    "last_failed": 0.31413040749867627,
+    "failure_streak": 0.26153738491641043,
+    "is_pr": 0.06845701505430123,
+    "is_push": 0.012890728154847151,
+    "is_manual": 0.0,
+    "main_branch": 0.05495797361884422
+  },
+  "mlflow_run": "2b4ddeda060a498ba07ed2f4f65bd5a7",
+  "source": "Public GitHub Actions API",
+  "repos": [
+    "encode/httpx",
+    "fastapi/fastapi",
+    "pallets/flask",
+    "pandas-dev/pandas",
+    "psf/requests",
+    "pydantic/pydantic",
+    "pytest-dev/pytest",
+    "scikit-learn/scikit-learn"
+  ],
+  "limitation": "Historical association, uncalibrated probability; cross-repository transfer unverified. Never bypass mandatory tests."
+}

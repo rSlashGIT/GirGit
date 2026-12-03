@@ -1,0 +1,15 @@
+stages:
+  train:
+    cmd: python train.py
+    deps:
+      - data/public-runs.json
+      - train.py
+      - model.py
+    outs:
+      - artifacts/model.joblib:
+          cache: false
+      - data/training.csv:
+          cache: false
+    metrics:
+      - artifacts/card.json:
+          cache: false

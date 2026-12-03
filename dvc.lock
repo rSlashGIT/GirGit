@@ -1,0 +1,30 @@
+schema: '2.0'
+stages:
+  train:
+    cmd: python train.py
+    deps:
+    - path: data/public-runs.json
+      hash: md5
+      md5: 80598e658bdf1411d964833ee4cbd091
+      size: 593430
+    - path: model.py
+      hash: md5
+      md5: 3db6759a14b913ccd8def918faf8b12d
+      size: 1565
+    - path: train.py
+      hash: md5
+      md5: 778b8a4cdff9e3d6574ca55d78660355
+      size: 3390
+    outs:
+    - path: artifacts/card.json
+      hash: md5
+      md5: a749f92016b667e650b7df6fe804dd6b
+      size: 1698
+    - path: artifacts/model.joblib
+      hash: md5
+      md5: 8ec622716bfd2c46ab5a91298abe5877
+      size: 76641
+    - path: data/training.csv
+      hash: md5
+      md5: cf372ee900630761a5de87653dab62d4
+      size: 128831
