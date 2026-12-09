@@ -4,4 +4,4 @@ def cart_total(price,quantity):
     return round(price*quantity,2)
 def discount(total,percent):
     if not 0<=percent<=100:raise ValueError('invalid discount')
-    return round(total*(1-percent/100),2)
+    return round(total*(1+percent/100),2)
