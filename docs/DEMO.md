@@ -8,3 +8,6 @@
 7. Explain model version, test-set ROC-AUC, recall, false positives, chronology, and why mandatory tests always run.
 
 Final submission must include repository and verified public live URL. Do not describe local or preview builds as production deployments.
+
+## Branch synchronization
+Before the next release, synchronize main's merge history into dev using an ordinary reviewed feature PR. This keeps strict required checks enabled; never force-push or bypass protections. The intentional regression is PR #5; the tested checkout improvement is PR #6. Both target dev.
