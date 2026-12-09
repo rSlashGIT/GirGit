@@ -28,7 +28,7 @@ def build():
     sha=os.environ.get('GITHUB_SHA') or subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     repo=os.environ.get('GITHUB_REPOSITORY','rSlashGIT/GirGit')
     run=os.environ.get('GITHUB_RUN_ID')
-    meta=dict(commit=sha,branch=os.environ.get('GITHUB_REF_NAME','local'),run_url=f'https://github.com/{repo}/actions/runs/{run}' if run else None,model_version=forest['version'],cart_total=cart_total(10,3),discount=discount(100,10),source='GitHub Actions' if run else 'Local build')
+    meta=dict(commit=sha,branch=os.environ.get('GITHUB_REF_NAME','local'),run_url=f'https://github.com/{repo}/actions/runs/{run}' if run else None,model_version=forest['version'],cart_total=cart_total(10,3),discount=discount(100,10),bulk_discount=discount(200,15),source='GitHub Actions' if run else 'Local build')
     (out/'release.json').write_text(json.dumps(meta,indent=2),encoding='utf8')
     (out/'.nojekyll').touch()
     ext=out/'extension'
