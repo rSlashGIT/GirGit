@@ -1,38 +1,57 @@
 name: GirGit CI
 on:
-  push:
-    branches: [main, 'demo/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install pinned dependencies
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: GirGit ML risk assessment
+      - name: Pre-build ML risk assessment
         id: risk
         env:
           GH_TOKEN: ${{ github.token }}
         run: python ci.py
-      - name: Mandatory tests (quality gate)
-        run: python -m pytest -q test_demo.py test_model.py
-      - name: Additional regression tests
+      - name: Mandatory code and ML validation
+        run: python -m pytest -q test_demo.py test_model.py test_cloud.py test_release.py
+      - name: Browser inference validation
+        run: node --test shared/risk.test.mjs
+      - name: Adaptive regression tests
         if: steps.risk.outputs.extra == 'true'
         run: python -m pytest -q test_regression.py
-      - name: Build isolated release container
-        run: docker build -t girgit-demo:${{ github.sha }} .
-      - name: Verify deployed container
+      - name: Branch policy
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          BASE_BRANCH: ${{ github.base_ref }}
         run: |
+          if [[ "$BASE_BRANCH" == "dev" && "$HEAD_BRANCH" == feature/* ]]; then exit 0; fi
+          if [[ "$BASE_BRANCH" == "main" && "$HEAD_BRANCH" == "dev" ]]; then exit 0; fi
+          echo "Use feature/* -> dev -> main"; exit 1
+      - name: Build deployable app and extension
+        run: python scripts/build_site.py
+      - name: Check isolated container
+        run: |
+          docker build -t girgit-demo:${{ github.sha }} .
           docker run -d --name girgit-ci -p 127.0.0.1:8080:8080 girgit-demo:${{ github.sha }}
+          trap 'docker rm -f girgit-ci >/dev/null 2>&1 || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/health
           curl -fsS 'http://127.0.0.1:8080/cart?price=10&quantity=3' | grep '"total": 30'
@@ -42,3 +61,53 @@ jobs:
         with:
           name: girgit-risk
           path: ci-risk.json
+      - name: Upload verified Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    name: Deploy approved release
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: girgit-production
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require independently approved dev to main merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/verify_release.py
+      - name: Deploy verified artifact to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify live commit and model
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python - <<'PY'
+          import json,os,time,urllib.request
+          url=os.environ['PAGE_URL'].rstrip('/')+'/release.json'
+          for i in range(12):
+              try:
+                  with urllib.request.urlopen(url+'?sha='+os.environ['GITHUB_SHA'],timeout=10) as r:
+                      d=json.load(r)
+                  if d['commit']==os.environ['GITHUB_SHA'] and d['model_version']:
+                      print('Verified live commit:',d['commit']);break
+              except Exception as e: print(type(e).__name__)
+              time.sleep(5)
+          else: raise SystemExit('Live release verification failed')
+          PY
