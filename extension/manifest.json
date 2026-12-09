@@ -1,16 +1,17 @@
 {
   "manifest_version": 3,
   "name": "GirGit — CI Risk Assistant",
-  "version": "1.0.0",
-  "description": "GitHub CI risk and testing advice. No source code or authentication tokens sent.",
+  "version": "1.1.0",
+  "description": "Local ML inference on public GitHub PR history. No source code or credentials are transmitted.",
   "permissions": [
     "activeTab"
   ],
   "host_permissions": [
-    "https://girgit.22ai.in/*"
+    "https://api.github.com/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
     "default_popup": "popup.html",
@@ -26,5 +27,8 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://api.github.com;"
+  }
 }

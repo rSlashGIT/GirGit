@@ -17,3 +17,5 @@ ci-risk.json
 demo-evidence.json
 *.err.log
 *.out.log
+
+dist/

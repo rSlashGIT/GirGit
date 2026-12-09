@@ -1,23 +1,37 @@
 """Read-only classroom API. No GitHub credentials or private project source exposed."""
 import json,re,subprocess,time,threading,zipfile
+import httpx
 from pathlib import Path
 from datetime import datetime,timezone
 from fastapi import FastAPI,HTTPException,Request
 from fastapi.responses import FileResponse,HTMLResponse,JSONResponse
 from model import ROOT,features,score,dt
-app=FastAPI(title="GirGit",docs_url=None,redoc_url=None)
+app=FastAPI(title="GirGit",docs_url=None,redoc_url=None,openapi_url=None)
 CACHE={}; LOCK=threading.Lock(); DEMO="rslashgit/girgit"
+CALLS=[]
+PUBLIC_REPOS={x.lower() for x in ('fastapi/fastapi','pallets/flask','psf/requests','pandas-dev/pandas','scikit-learn/scikit-learn','pytest-dev/pytest','encode/httpx','pydantic/pydantic')}
+DEMO_PRS={1,2}
+# Only the deliberately prepared demo PRs may use the signed-in owner's CLI.
+# Other repositories never reach the authenticated CLI.
 def gh(path):
     try:
-        return json.loads(subprocess.check_output(['gh','api',path],text=True,encoding='utf8',timeout=14,stderr=subprocess.DEVNULL))
-    except Exception:raise HTTPException(502,"GitHub data unavailable. Check repository access or rate limits.")
-def checked(owner,repo):
-    if not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}',owner) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}',repo) or owner in ('.','..') or repo in ('.','..'):raise HTTPException(400,'Invalid repository')
-    meta=gh(f'repos/{owner}/{repo}')
-    if meta.get('private') and (owner+'/'+repo).lower()!=DEMO:raise HTTPException(403,'Private project analysis is local-only; no private project data is published.')
-    return f'{owner}/{repo}'
+        if path in ('repos/rSlashGIT/GirGit','repos/rSlashGIT/GirGit/pulls/1','repos/rSlashGIT/GirGit/pulls/2','repos/rSlashGIT/GirGit/actions/runs?per_page=100'):
+            return json.loads(subprocess.check_output(['gh','api',path],text=True,encoding='utf8',timeout=14,stderr=subprocess.DEVNULL))
+        with httpx.Client(timeout=12,follow_redirects=False,trust_env=False,headers={'Accept':'application/vnd.github+json','User-Agent':'GirGit-classroom'}) as c:
+            r=c.get('https://api.github.com/'+path)
+            r.raise_for_status()
+            return r.json()
+    except Exception:
+        raise HTTPException(502,"GitHub data unavailable or public rate limit reached.")
+def checked(owner,repo,pr):
+    name=(owner+'/'+repo).lower()
+    if name==DEMO and pr in DEMO_PRS:
+        return 'rSlashGIT/GirGit'
+    if name not in PUBLIC_REPOS:
+        raise HTTPException(403,'This classroom build supports only the GirGit demo PRs and approved public repositories.')
+    return name
 def run_info(owner,repo,pr):
-    name=checked(owner,repo)
+    name=checked(owner,repo,pr)
     p=gh(f'repos/{name}/pulls/{pr}')
     branch=p['head']['ref'];sha=p['head']['sha']
     data=gh(f'repos/{name}/actions/runs?per_page=100')
@@ -39,10 +53,15 @@ def run_info(owner,repo,pr):
     return d
 @app.get('/api/pr/{owner}/{repo}/{pr}')
 def pr_analysis(owner:str,repo:str,pr:int):
+    checked(owner,repo,pr)
     if not 1<=pr<=10000000:raise HTTPException(400,'Invalid pull request')
     key=(owner.lower(),repo.lower(),pr)
     with LOCK:
         if key in CACHE and time.monotonic()-CACHE[key][0]<25:return CACHE[key][1]
+        now=time.monotonic()
+        CALLS[:]=[x for x in CALLS if now-x<60]
+        if len(CALLS)>=10:raise HTTPException(429,'Classroom API is busy; retry after a minute.')
+        CALLS.append(now)
         if len(CACHE)>150:CACHE.clear()
         d=run_info(owner,repo,pr);CACHE[key]=(time.monotonic(),d)
         return d
